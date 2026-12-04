@@ -939,6 +939,121 @@
     .traffic-bulb.yellow.lit { box-shadow: 0 0 30px #facc15; }
     .traffic-bulb.green.lit { box-shadow: 0 0 30px #22c55e; }
 
+    /* Visuelle Würfel mit echten Würfelaugen */
+    .dice-visual-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      padding: 10px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      min-height: 76px;
+    }
+
+    .die-face {
+      width: 52px;
+      height: 52px;
+      background: #ffffff;
+      border: 2px solid #1e293b;
+      border-radius: 11px;
+      box-shadow: 0 3px 6px rgba(15, 23, 42, 0.14);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 6px;
+      gap: 2px;
+    }
+
+    .die-pip {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #0f172a;
+      margin: auto;
+    }
+
+    .die-pip.red-pip {
+      background: #dc2626;
+    }
+
+    .w-subtabs {
+      display: flex;
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .w-subtab-btn {
+      flex: 1;
+      justify-content: center;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      border: none;
+      background: transparent;
+      border-radius: 7px;
+      color: var(--muted);
+    }
+
+    .w-subtab-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Stochastik Balkendiagramm */
+    .stoch-bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 118px;
+      padding: 18px 6px 4px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+
+    .stoch-bar-col {
+      flex: 1;
+      min-width: 24px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stoch-bar-fill {
+      width: 100%;
+      max-width: 34px;
+      background: var(--primary);
+      border-radius: 4px 4px 0 0;
+      transition: height 0.15s ease;
+      min-height: 2px;
+    }
+
+    .stoch-bar-val {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .stoch-bar-lbl {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      width: 100%;
+      text-align: center;
+      padding-top: 2px;
+    }
+
     /* ==========================================================================
        6. GESAMTÜBERSICHT, NOTEN & MODALS
        ========================================================================== */
@@ -1517,7 +1632,7 @@
         <button onclick="spawnBoardWidget('traffic')">🚦 Ampel</button>
         <button onclick="spawnBoardWidget('checklist')">📋 Checkliste</button>
         <button onclick="spawnBoardWidget('qr')">🔗 QR-Code</button>
-        <button onclick="spawnBoardWidget('dice')">🎲 Würfel</button>
+        <button onclick="spawnBoardWidget('dice')">🎲 Stochastik &amp; Würfel</button>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
         <select id="boardBgSelect" style="width:auto; margin:0; padding:6px 10px; font-size:0.85rem;" onchange="changeBoardBackground(this.value)">
@@ -3570,9 +3685,27 @@
       base.h = 340;
       base.data = { url: "https://", size: 200 };
     } else if (type === "dice") {
-      base.w = 270;
-      base.h = 230;
-      base.data = { mode: "1d6", maxCustom: 30, resultText: "🎲 Bereit" };
+      base.w = 390;
+      base.h = 410;
+      base.data = {
+        tab: "dice",
+        diceCount: 1,
+        diceRolls: [4],
+        trackEnabled: false,
+        trackCounts: {},
+        autoRuns: 30,
+        autoRunning: false,
+        minNum: 1,
+        maxNum: 30,
+        lastNum: null,
+        wordListText: "Begriff 1\nBegriff 2\nBegriff 3",
+        pickedWord: "",
+        binomN: 20,
+        binomP: 0.5,
+        binomK: 10,
+        binomA: 8,
+        binomB: 12
+      };
     }
 
     if (customProps) {
@@ -3622,6 +3755,13 @@
       clearInterval(boardTimerTickInterval);
       boardTimerTickInterval = null;
     }
+    boardWidgets.forEach(w => {
+      if (w.type === "dice" && w._autoTimer) {
+        clearTimeout(w._autoTimer);
+        w._autoTimer = null;
+        w.data.autoRunning = false;
+      }
+    });
   }
 
   function updateTimerWidgetDOM(w) {
@@ -3659,7 +3799,7 @@
       traffic: "🚦 Lautstärke-Ampel",
       checklist: "📋 Phasen-Checkliste",
       qr: "🔗 QR-Code",
-      dice: "🎲 Würfel & Zufall"
+      dice: "🎲 Stochastik & Zufall"
     };
 
     boardWidgets.forEach(w => {
@@ -3771,14 +3911,17 @@
       const items = w.data.items || [];
       body.innerHTML = `
         <div style="display:flex; gap:6px;">
-          <input type="text" id="wcl-in-${w.id}" placeholder="Neuer Schritt..." style="margin:0; padding:6px 9px; font-size:0.85rem; flex:1;" />
+          <input type="text" id="wcl-in-${w.id}" placeholder="Neuer Schritt..." style="margin:0; padding:6px 9px; font-size:0.85rem; flex:1;" onkeydown="if(event.key==='Enter') boardChecklistAdd('${w.id}')" />
           <button class="primary" style="padding:6px 10px;" onclick="boardChecklistAdd('${w.id}')">+</button>
         </div>
         <div style="display:flex; flex-direction:column; gap:6px;">
           ${items.map((it, idx) => `
-            <div class="random-list-item ${it.done ? "checked-off" : ""}" style="margin:0; padding:7px 10px; font-size:0.9rem;" onclick="boardChecklistToggle('${w.id}', ${idx})">
-              <span>${escapeHTML(it.text)}</span>
-              <input type="checkbox" ${it.done ? "checked" : ""} style="width:17px; height:17px; margin:0; pointer-events:none;" />
+            <div class="random-list-item ${it.done ? "checked-off" : ""}" style="margin:0; padding:7px 10px; font-size:0.9rem; gap:8px;">
+              <div style="display:flex; align-items:center; gap:8px; flex:1; cursor:pointer;" onclick="boardChecklistToggle('${w.id}', ${idx})">
+                <input type="checkbox" ${it.done ? "checked" : ""} style="width:17px; height:17px; margin:0; pointer-events:none;" />
+                <span>${escapeHTML(it.text)}</span>
+              </div>
+              <button style="padding:3px 7px; font-size:0.78rem; color:var(--bad); border-color:#fecaca; background:#fff5f5;" onclick="boardChecklistDelete('${w.id}', ${idx})" title="Eintrag löschen">✕</button>
             </div>
           `).join("")}
         </div>
@@ -3791,14 +3934,158 @@
       `;
       renderQrCodeSvg(`wqr-box-${w.id}`, textVal);
     } else if (w.type === "dice") {
+      const activeTab = w.data.tab || "dice";
+      let contentHtml = "";
+
+      if (activeTab === "dice") {
+        const rolls = Array.isArray(w.data.diceRolls) && w.data.diceRolls.length > 0 ? w.data.diceRolls : [4];
+        const sum = rolls.reduce((a, b) => a + b, 0);
+        const countVal = w.data.diceCount || rolls.length || 1;
+        const trackOn = !!w.data.trackEnabled;
+        const autoRuns = w.data.autoRuns || 30;
+        const autoRunning = !!w.data.autoRunning;
+
+        let statsHtml = "";
+        if (trackOn) {
+          const counts = w.data.trackCounts || {};
+          const keys = Object.keys(counts).map(Number).sort((a, b) => a - b);
+          const totalTrials = keys.reduce((acc, k) => acc + (counts[k] || 0), 0);
+          const totalSum = keys.reduce((acc, k) => acc + k * (counts[k] || 0), 0);
+          const avgStr = totalTrials > 0 ? (totalSum / totalTrials).toFixed(2).replace(".", ",") : "–";
+
+          const minKey = countVal;
+          const maxKey = countVal * 6;
+          const allPossible = [];
+          for (let k = minKey; k <= maxKey; k++) allPossible.push(k);
+          const maxFreq = Math.max(1, ...allPossible.map(k => counts[k] || 0));
+
+          statsHtml = `
+            <div style="border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; font-weight:700;">
+                <span>Würfe: <strong style="color:var(--primary);">${totalTrials}</strong> · Ø: <strong style="color:var(--primary);">${avgStr}</strong></span>
+                <button style="padding:3px 8px; font-size:0.76rem;" onclick="boardDiceResetStats('${w.id}')">↺ Zähler 0</button>
+              </div>
+              <div class="stoch-bar-chart">
+                ${allPossible.map(k => {
+                  const c = counts[k] || 0;
+                  const pctH = Math.round((c / maxFreq) * 76);
+                  return `
+                    <div class="stoch-bar-col" title="${k}: ${c}x (${totalTrials > 0 ? Math.round((c / totalTrials) * 100) : 0}%)">
+                      <span class="stoch-bar-val">${c > 0 ? c : ""}</span>
+                      <div class="stoch-bar-fill" style="height:${c > 0 ? Math.max(4, pctH) : 2}px; opacity:${c > 0 ? 1 : 0.25};"></div>
+                      <span class="stoch-bar-lbl">${k}</span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `;
+        }
+
+        contentHtml = `
+          <div style="display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:5px;">
+              <label style="font-size:0.8rem; font-weight:700;">Würfel:</label>
+              <input type="number" min="1" max="12" value="${countVal}" style="width:54px; margin:0; padding:5px; text-align:center; font-weight:700;" onchange="boardDiceSetCount('${w.id}', this.value)" />
+            </div>
+            <button class="primary" style="flex:1; justify-content:center; padding:6px 10px;" onclick="boardRollDice('${w.id}', 'dice')" ${autoRunning ? "disabled" : ""}>🎲 1x Würfeln</button>
+            <button class="${trackOn ? "active" : ""}" style="padding:6px 9px; font-size:0.8rem;" onclick="boardDiceToggleTrack('${w.id}')">📊 Mitzählen: ${trackOn ? "AN" : "AUS"}</button>
+          </div>
+
+          <div class="dice-visual-grid" style="min-height:66px; padding:8px;">
+            ${rolls.map(val => renderDieFaceHTML(val)).join("")}
+          </div>
+          ${rolls.length > 1 ? `<div style="text-align:center; font-size:0.85rem; font-weight:800; color:var(--primary);">Augensumme: ${sum}</div>` : ""}
+
+          <div style="display:flex; gap:6px; align-items:center; background:#f1f5f9; padding:6px 8px; border-radius:9px;">
+            <span style="font-size:0.78rem; font-weight:700;">Auto:</span>
+            <input type="number" min="2" max="500" value="${autoRuns}" style="width:62px; margin:0; padding:4px 6px; text-align:center; font-size:0.82rem;" onchange="boardDiceRange('${w.id}', 'autoRuns', this.value)" />
+            <span style="font-size:0.78rem; font-weight:700;">×</span>
+            ${!autoRunning
+              ? `<button style="flex:1; justify-content:center; padding:5px 8px; font-size:0.8rem;" onclick="boardDiceStartAuto('${w.id}')">▶️ Start</button>`
+              : `<button class="primary" style="flex:1; justify-content:center; padding:5px 8px; font-size:0.8rem; background:#ea580c; border-color:#ea580c;" onclick="boardDiceSkipAuto('${w.id}')">⏩ Sofort Ergebnis</button>`
+            }
+          </div>
+
+          ${statsHtml}
+        `;
+      } else if (activeTab === "number") {
+        const minVal = typeof w.data.minNum === "number" ? w.data.minNum : 1;
+        const maxVal = typeof w.data.maxNum === "number" ? w.data.maxNum : 30;
+        const resDisplay = w.data.lastNum !== null && w.data.lastNum !== undefined ? w.data.lastNum : "–";
+        contentHtml = `
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span style="font-size:0.82rem; font-weight:700;">Von:</span>
+            <input type="number" value="${minVal}" style="width:72px; margin:0; padding:6px 8px; text-align:center;" onchange="boardDiceRange('${w.id}', 'minNum', this.value)" />
+            <span style="font-size:0.82rem; font-weight:700;">Bis:</span>
+            <input type="number" value="${maxVal}" style="width:72px; margin:0; padding:6px 8px; text-align:center;" onchange="boardDiceRange('${w.id}', 'maxNum', this.value)" />
+          </div>
+          <div style="font-size:2.4rem; font-weight:800; text-align:center; padding:12px; background:#f8fafc; border-radius:12px; border:1px solid var(--border); color:var(--primary);">
+            ${escapeHTML(String(resDisplay))}
+          </div>
+          <button class="primary" style="width:100%; justify-content:center; margin-top:auto;" onclick="boardRollDice('${w.id}', 'number')">🔢 Zufallszahl ziehen</button>
+        `;
+      } else if (activeTab === "words") {
+        const pickedHtml = w.data.pickedWord
+          ? `<div style="background:#fef08a; border:2px solid #ea580c; border-radius:10px; padding:10px; text-align:center; font-size:1.3rem; font-weight:800; color:#0f172a;">✨ ${escapeHTML(w.data.pickedWord)}</div>`
+          : "";
+        contentHtml = `
+          ${pickedHtml}
+          <textarea rows="4" placeholder="Ein Wort oder Begriff pro Zeile..." style="margin:0; padding:8px; font-size:0.86rem; flex:1; min-height:74px; resize:none;" oninput="boardDiceWordList('${w.id}', this.value)">${escapeHTML(w.data.wordListText || "")}</textarea>
+          <button class="primary" style="width:100%; justify-content:center; margin-top:auto;" onclick="boardRollDice('${w.id}', 'words')">📝 Wort auslosen</button>
+        `;
+      } else if (activeTab === "binom") {
+        const n = Math.max(1, Math.min(2000, parseInt(w.data.binomN, 10) || 20));
+        const p = Math.max(0, Math.min(1, parseFloat(String(w.data.binomP).replace(",", ".")) || 0));
+        const k = Math.max(0, Math.min(n, parseInt(w.data.binomK, 10) || 0));
+        const a = Math.max(0, Math.min(n, parseInt(w.data.binomA, 10) || 0));
+        const b = Math.max(a, Math.min(n, parseInt(w.data.binomB, 10) || a));
+
+        const pExact = binomialPmf(n, p, k);
+        const pRange = binomialRange(n, p, a, b);
+        const mu = n * p;
+        const sigma = Math.sqrt(n * p * (1 - p));
+
+        contentHtml = `
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+            <div>
+              <label style="font-size:0.76rem; font-weight:700;">Stichprobe n:</label>
+              <input type="number" min="1" max="2000" value="${n}" style="margin:2px 0 0; padding:5px 7px; font-size:0.85rem;" onchange="boardBinomUpdate('${w.id}', 'binomN', this.value)" />
+            </div>
+            <div>
+              <label style="font-size:0.76rem; font-weight:700;">Trefferwahrsch. p:</label>
+              <input type="text" value="${p}" style="margin:2px 0 0; padding:5px 7px; font-size:0.85rem;" onchange="boardBinomUpdate('${w.id}', 'binomP', this.value)" />
+            </div>
+          </div>
+
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:5px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <span style="font-size:0.82rem; font-weight:700;">P(X = <input type="number" min="0" max="${n}" value="${k}" style="width:52px; margin:0; padding:3px 5px; text-align:center; display:inline-block;" onchange="boardBinomUpdate('${w.id}', 'binomK', this.value)" />)</span>
+              <strong style="color:var(--primary); font-size:0.95rem;">${(pExact * 100).toFixed(2).replace(".", ",")} % <span style="font-size:0.76rem; color:var(--muted);">(${pExact.toFixed(4)})</span></strong>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; border-top:1px dashed var(--border); padding-top:5px;">
+              <span style="font-size:0.82rem; font-weight:700;">
+                P(<input type="number" min="0" max="${n}" value="${a}" style="width:48px; margin:0; padding:3px 4px; text-align:center; display:inline-block;" onchange="boardBinomUpdate('${w.id}', 'binomA', this.value)" /> ≤ X ≤ <input type="number" min="0" max="${n}" value="${b}" style="width:48px; margin:0; padding:3px 4px; text-align:center; display:inline-block;" onchange="boardBinomUpdate('${w.id}', 'binomB', this.value)" />)
+              </span>
+              <strong style="color:var(--good); font-size:0.95rem;">${(pRange * 100).toFixed(2).replace(".", ",")} % <span style="font-size:0.76rem; color:var(--muted);">(${pRange.toFixed(4)})</span></strong>
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem; color:var(--muted); text-align:center; font-weight:600;">
+            Erwartungswert μ = <strong>${mu.toFixed(2).replace(".", ",")}</strong> · Standardabw. σ = <strong>${sigma.toFixed(2).replace(".", ",")}</strong>
+          </div>
+        `;
+      }
+
       body.innerHTML = `
-        <div style="font-size:2.1rem; font-weight:800; text-align:center; padding:12px; background:#f8fafc; border-radius:12px; border:1px solid var(--border);">${escapeHTML(w.data.resultText || "🎲 Bereit")}</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:auto;">
-          <button class="primary" onclick="boardRollDice('${w.id}', '1d6')">🎲 1W6</button>
-          <button class="primary" onclick="boardRollDice('${w.id}', '2d6')">🎲 2W6</button>
-          <button onclick="boardRollDice('${w.id}', 'coin')">🪙 Münze</button>
-          <button onclick="boardRollDice('${w.id}', 'num')"># 1–30</button>
+        <div class="w-subtabs">
+          <button class="w-subtab-btn ${activeTab === "dice" ? "active" : ""}" onclick="boardDiceSwitchTab('${w.id}', 'dice')">🎲 Würfel</button>
+          <button class="w-subtab-btn ${activeTab === "number" ? "active" : ""}" onclick="boardDiceSwitchTab('${w.id}', 'number')">🔢 Zahl</button>
+          <button class="w-subtab-btn ${activeTab === "words" ? "active" : ""}" onclick="boardDiceSwitchTab('${w.id}', 'words')">📝 Wörter</button>
+          <button class="w-subtab-btn ${activeTab === "binom" ? "active" : ""}" onclick="boardDiceSwitchTab('${w.id}', 'binom')">📈 Binomial</button>
         </div>
+        ${contentHtml}
       `;
     }
   }
@@ -3855,6 +4142,12 @@
     w.data.items[idx].done = !w.data.items[idx].done;
     populateWidgetBody(w);
   }
+  function boardChecklistDelete(id, idx) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w || !Array.isArray(w.data.items)) return;
+    w.data.items.splice(idx, 1);
+    populateWidgetBody(w);
+  }
   function boardGroupParam(id, key, val) {
     const w = boardWidgets.find(x => x.id === id);
     if (!w) return;
@@ -3906,20 +4199,169 @@
     w.data.pickedName = chosen.name;
     populateWidgetBody(w);
   }
+  function renderDieFaceHTML(val) {
+    const pipPositions = {
+      1: [4],
+      2: [2, 6],
+      3: [2, 4, 6],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+    const active = pipPositions[val] || [4];
+    let cells = "";
+    for (let i = 0; i < 9; i++) {
+      if (active.includes(i)) {
+        const isOne = val === 1 ? "red-pip" : "";
+        cells += `<span class="die-pip ${isOne}"></span>`;
+      } else {
+        cells += `<span></span>`;
+      }
+    }
+    return `<div class="die-face" title="Gewürfelt: ${val}">${cells}</div>`;
+  }
+  function boardDiceSwitchTab(id, tab) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.tab = tab;
+    populateWidgetBody(w);
+  }
+  function boardDiceSetCount(id, val) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    const n = Math.max(1, Math.min(12, parseInt(val, 10) || 1));
+    w.data.diceCount = n;
+    w.data.trackCounts = {};
+    boardRollDice(id, "dice");
+  }
+  function boardDiceToggleTrack(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.trackEnabled = !w.data.trackEnabled;
+    if (w.data.trackEnabled && !w.data.trackCounts) w.data.trackCounts = {};
+    populateWidgetBody(w);
+  }
+  function boardDiceResetStats(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.trackCounts = {};
+    populateWidgetBody(w);
+  }
+  function executeSingleDiceThrow(w) {
+    const count = Math.max(1, Math.min(12, parseInt(w.data.diceCount, 10) || 1));
+    w.data.diceCount = count;
+    const rolls = [];
+    for (let i = 0; i < count; i++) {
+      rolls.push(Math.floor(Math.random() * 6) + 1);
+    }
+    w.data.diceRolls = rolls;
+    if (w.data.trackEnabled) {
+      if (!w.data.trackCounts) w.data.trackCounts = {};
+      const sum = rolls.reduce((a, b) => a + b, 0);
+      w.data.trackCounts[sum] = (w.data.trackCounts[sum] || 0) + 1;
+    }
+  }
+  function boardDiceStartAuto(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w || w.data.autoRunning) return;
+    const totalRuns = Math.max(2, Math.min(500, parseInt(w.data.autoRuns, 10) || 30));
+    w.data.autoRuns = totalRuns;
+    w.data.trackEnabled = true;
+    if (!w.data.trackCounts) w.data.trackCounts = {};
+    w.data.autoRunning = true;
+    w._autoRemaining = totalRuns;
+
+    const stepDelay = totalRuns <= 25 ? 160 : totalRuns <= 80 ? 75 : 30;
+
+    function runStep() {
+      if (!w.data.autoRunning || w._autoRemaining <= 0) {
+        w.data.autoRunning = false;
+        w._autoTimer = null;
+        populateWidgetBody(w);
+        return;
+      }
+      executeSingleDiceThrow(w);
+      w._autoRemaining--;
+      populateWidgetBody(w);
+      w._autoTimer = setTimeout(runStep, stepDelay);
+    }
+    runStep();
+  }
+  function boardDiceSkipAuto(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    if (w._autoTimer) {
+      clearTimeout(w._autoTimer);
+      w._autoTimer = null;
+    }
+    const rem = Math.max(0, w._autoRemaining || 0);
+    for (let i = 0; i < rem; i++) {
+      executeSingleDiceThrow(w);
+    }
+    w._autoRemaining = 0;
+    w.data.autoRunning = false;
+    populateWidgetBody(w);
+  }
+  function boardBinomUpdate(id, key, val) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    if (key === "binomP") {
+      const parsed = parseFloat(String(val).replace(",", "."));
+      w.data.binomP = isNaN(parsed) ? 0.5 : Math.max(0, Math.min(1, parsed));
+    } else {
+      const parsed = parseInt(val, 10);
+      w.data[key] = isNaN(parsed) ? 0 : parsed;
+    }
+    populateWidgetBody(w);
+  }
+  function binomialPmf(n, p, k) {
+    if (k < 0 || k > n) return 0;
+    if (p === 0) return k === 0 ? 1 : 0;
+    if (p === 1) return k === n ? 1 : 0;
+    let logComb = 0;
+    for (let i = 1; i <= k; i++) {
+      logComb += Math.log(n - i + 1) - Math.log(i);
+    }
+    const logProb = logComb + k * Math.log(p) + (n - k) * Math.log(1 - p);
+    return Math.exp(logProb);
+  }
+  function binomialRange(n, p, a, b) {
+    let sum = 0;
+    for (let k = Math.max(0, a); k <= Math.min(n, b); k++) {
+      sum += binomialPmf(n, p, k);
+    }
+    return Math.min(1, sum);
+  }
+  function boardDiceRange(id, key, val) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    const parsed = parseInt(val, 10);
+    w.data[key] = isNaN(parsed) ? 0 : parsed;
+  }
+  function boardDiceWordList(id, val) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (w) w.data.wordListText = val;
+  }
   function boardRollDice(id, mode) {
     const w = boardWidgets.find(x => x.id === id);
     if (!w) return;
-    if (mode === "1d6") {
-      w.data.resultText = `🎲 ${Math.floor(Math.random() * 6) + 1}`;
-    } else if (mode === "2d6") {
-      const a = Math.floor(Math.random() * 6) + 1;
-      const b = Math.floor(Math.random() * 6) + 1;
-      w.data.resultText = `🎲 ${a} + ${b} = ${a + b}`;
-    } else if (mode === "coin") {
-      w.data.resultText = Math.random() < 0.5 ? "🪙 Kopf" : "🪙 Zahl";
-    } else {
-      const maxN = getCourse() ? Math.max(10, getCourse().students.length) : 30;
-      w.data.resultText = `# ${Math.floor(Math.random() * maxN) + 1}`;
+    if (mode === "dice") {
+      executeSingleDiceThrow(w);
+    } else if (mode === "number") {
+      let a = typeof w.data.minNum === "number" ? w.data.minNum : 1;
+      let b = typeof w.data.maxNum === "number" ? w.data.maxNum : 30;
+      if (a > b) [a, b] = [b, a];
+      w.data.lastNum = Math.floor(Math.random() * (b - a + 1)) + a;
+    } else if (mode === "words") {
+      const words = (w.data.wordListText || "")
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (words.length === 0) {
+        showToast("Bitte zuerst mindestens ein Wort in die Liste eintragen.");
+        return;
+      }
+      w.data.pickedWord = words[Math.floor(Math.random() * words.length)];
     }
     populateWidgetBody(w);
   }
