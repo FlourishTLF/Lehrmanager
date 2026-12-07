@@ -1054,6 +1054,18 @@
       padding-top: 2px;
     }
 
+    .lap-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
     /* ==========================================================================
        6. GESAMTÜBERSICHT, NOTEN & MODALS
        ========================================================================== */
@@ -1178,6 +1190,73 @@
       color: #991b1b;
       font-size: 0.72rem;
       font-weight: 700;
+    }
+
+    /* Klausur-Abgabeliste im Klausurmodus */
+    .exam-submission-panel {
+      background: var(--surface);
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    .exam-submission-panel.open {
+      display: block;
+    }
+
+    .exam-sub-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #fde68a;
+    }
+
+    .exam-sub-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .exam-sub-table th,
+    .exam-sub-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .exam-sub-table th {
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .exam-sub-check {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: #16a34a;
+    }
+
+    .exam-sub-comment {
+      width: 100%;
+      margin: 0 !important;
+      padding: 5px 8px !important;
+      font-size: 0.84rem !important;
+      border-radius: 7px !important;
+      background: #f8fafc;
+    }
+
+    .exam-sub-row-done td {
+      background: #f0fdf4;
     }
 
     .chart-panel {
@@ -1616,6 +1695,20 @@
     <button style="padding:4px 10px; font-size:0.82rem;" onclick="toggleBeamerMode()">Beenden</button>
   </div>
 
+  <!-- Klausur-Abgabeliste (nur sichtbar wenn Klassenarbeit: AN) -->
+  <div id="examSubmissionPanel" class="exam-submission-panel">
+    <div class="exam-sub-header">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong style="color:#92400e; font-size:0.98rem;">📝 Klausur-Abgabeliste (Anwesende)</strong>
+        <span id="examSubmissionStats" class="pill" style="background:#fef3c7; color:#92400e;">0 / 0 abgegeben</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button style="padding:5px 10px; font-size:0.82rem;" id="toggleExamSubBodyBtn" onclick="toggleExamSubmissionBody()">Ausblenden</button>
+      </div>
+    </div>
+    <div id="examSubmissionBody"></div>
+  </div>
+
   <!-- UNTERANSICHT 1: SITZPLAN -->
   <div id="seatPlanContainer" class="canvas-wrapper">
     <div id="canvasSurface" class="canvas-surface"></div>
@@ -1627,6 +1720,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
         <span style="font-size:0.82rem; font-weight:800; color:var(--primary); text-transform:uppercase;">+ Fenster öffnen:</span>
         <button onclick="spawnBoardWidget('timer')">⏱️ Timer</button>
+        <button onclick="spawnBoardWidget('stopwatch')">⏱️ Stoppuhr</button>
         <button onclick="spawnBoardWidget('task')">📝 Arbeitsanweisung</button>
         <button onclick="spawnBoardWidget('groups')">👥 Gruppen &amp; Zufall</button>
         <button onclick="spawnBoardWidget('traffic')">🚦 Ampel</button>
@@ -1671,8 +1765,16 @@
 
     <div class="card-box">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <div style="font-size:0.88rem; color:var(--muted);">
-          Alphabetisch nach Nachname · <strong>Schülerzeile antippen</strong> für Notenverlauf &amp; Fehlzeiten-Details
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button id="toggleSomiRangeBtn" onclick="toggleSomiRangeColumn()">📊 SoMi-Bereich: AUS</button>
+          <select id="somiQuarterFilter" style="width:auto; margin:0; padding:6px 10px; font-size:0.85rem; display:none;" onchange="renderOverviewMatrix()">
+            <option value="ALL">Alle Stunden</option>
+            <option value="Q1">1. Quartal (Aug–Okt)</option>
+            <option value="Q2">2. Quartal (Nov–Jan)</option>
+            <option value="Q3">3. Quartal (Feb–Apr)</option>
+            <option value="Q4">4. Quartal (Mai–Jul)</option>
+          </select>
+          <span style="font-size:0.86rem; color:var(--muted);">· <strong>Schülerzeile antippen</strong> für Verlauf &amp; Fehlzeiten-Details</span>
         </div>
         <div style="display:flex; gap:10px; font-size:0.8rem; color:var(--muted);">
           <span style="background:var(--absent-bg); color:var(--absent); padding:2px 8px; border-radius:6px; font-weight:700;">Fehlt (e)</span>
@@ -2077,6 +2179,7 @@
   let currentHomeTab = "timetable";
   let currentCourseId = null;
   let currentSubView = "seat"; // "seat" | "board" | "overview" | "grades"
+  let showSomiRangeCol = false;
   let editMode = false;
   let multiSelectMode = false;
   let multiSelectedIds = new Set();
@@ -2100,6 +2203,7 @@
   let boardWidgets = [];
   let topWidgetZ = 10;
   let boardTimerTickInterval = null;
+  let examSubPanelCollapsed = false;
 
   let activeLesson = {
     date: "",
@@ -2371,7 +2475,11 @@
 
   function getLessonMeta(course, dateStr) {
     if (!course.lessonMeta) course.lessonMeta = {};
-    return course.lessonMeta[dateStr] || { note: "", isExam: false };
+    const entry = course.lessonMeta[dateStr] || { note: "", isExam: false };
+    if (!entry.submissions || typeof entry.submissions !== "object") {
+      entry.submissions = {};
+    }
+    return entry;
   }
 
   /* ==========================================================================
@@ -3037,6 +3145,102 @@
     const examBtn = document.getElementById("examModeToggleBtn");
     examBtn.classList.toggle("exam-active", !!meta.isExam);
     examBtn.textContent = meta.isExam ? "📝 Klassenarbeit: AN" : "📝 Klassenarbeit: AUS";
+
+    renderExamSubmissionPanel();
+  }
+
+  function toggleExamSubmissionBody() {
+    examSubPanelCollapsed = !examSubPanelCollapsed;
+    renderExamSubmissionPanel();
+  }
+
+  function toggleStudentExamPart(studentId, partKey, isChecked) {
+    const course = getCourse();
+    if (!course || !activeLesson.date) return;
+    const meta = getLessonMeta(course, activeLesson.date);
+    if (!meta.submissions[studentId]) {
+      meta.submissions[studentId] = { part1: false, part2: false, comment: "" };
+    }
+    meta.submissions[studentId][partKey] = isChecked;
+    course.lessonMeta[activeLesson.date] = meta;
+    saveState();
+    renderExamSubmissionPanel();
+  }
+
+  function updateStudentExamSubComment(studentId, val) {
+    const course = getCourse();
+    if (!course || !activeLesson.date) return;
+    const meta = getLessonMeta(course, activeLesson.date);
+    if (!meta.submissions[studentId]) {
+      meta.submissions[studentId] = { part1: false, part2: false, comment: "" };
+    }
+    meta.submissions[studentId].comment = val;
+    course.lessonMeta[activeLesson.date] = meta;
+    saveState();
+  }
+
+  function renderExamSubmissionPanel() {
+    const panel = document.getElementById("examSubmissionPanel");
+    const body = document.getElementById("examSubmissionBody");
+    const statsEl = document.getElementById("examSubmissionStats");
+    const toggleBtn = document.getElementById("toggleExamSubBodyBtn");
+    const course = getCourse();
+
+    if (!course || currentSubView !== "seat" || !activeLesson.date) {
+      panel.classList.remove("open");
+      return;
+    }
+
+    const meta = getLessonMeta(course, activeLesson.date);
+    if (!meta.isExam) {
+      panel.classList.remove("open");
+      return;
+    }
+
+    panel.classList.add("open");
+    toggleBtn.textContent = examSubPanelCollapsed ? "Liste anzeigen" : "Ausblenden";
+
+    const sortedStudents = getSortedStudents(course);
+    const presentStudents = sortedStudents.filter(st => {
+      const rec = findActiveLessonRecord(st);
+      return !(rec && rec.val && rec.val.startsWith("Fehlt"));
+    });
+
+    const p1Done = presentStudents.filter(st => meta.submissions[st.id] && meta.submissions[st.id].part1).length;
+    const p2Done = presentStudents.filter(st => meta.submissions[st.id] && meta.submissions[st.id].part2).length;
+    statsEl.textContent = `Anwesend: ${presentStudents.length} · Teil 1: ${p1Done}/${presentStudents.length} · Teil 2: ${p2Done}/${presentStudents.length}`;
+
+    if (examSubPanelCollapsed) {
+      body.style.display = "none";
+      return;
+    }
+    body.style.display = "block";
+
+    if (presentStudents.length === 0) {
+      body.innerHTML = `<div style="color:var(--muted); font-size:0.88rem;">Keine anwesenden Schüler in dieser Stunde.</div>`;
+      return;
+    }
+
+    let html = `<div class="table-scroll" style="max-height:280px; overflow-y:auto;"><table class="exam-sub-table"><thead><tr>`;
+    html += `<th style="min-width:170px;">Name</th>`;
+    html += `<th style="width:90px; text-align:center;">Teil 1</th>`;
+    html += `<th style="width:90px; text-align:center;">Teil 2</th>`;
+    html += `<th>Kommentar / Bemerkung zur Abgabe</th>`;
+    html += `</tr></thead><tbody>`;
+
+    presentStudents.forEach(st => {
+      const sub = meta.submissions[st.id] || { part1: false, part2: false, comment: "" };
+      const bothDone = sub.part1 && sub.part2;
+      html += `<tr class="${bothDone ? "exam-sub-row-done" : ""}">`;
+      html += `<td style="font-weight:700;">${escapeHTML(st.name)}</td>`;
+      html += `<td style="text-align:center;"><input type="checkbox" class="exam-sub-check" ${sub.part1 ? "checked" : ""} onchange="toggleStudentExamPart('${st.id}', 'part1', this.checked)" /></td>`;
+      html += `<td style="text-align:center;"><input type="checkbox" class="exam-sub-check" ${sub.part2 ? "checked" : ""} onchange="toggleStudentExamPart('${st.id}', 'part2', this.checked)" /></td>`;
+      html += `<td><input type="text" class="exam-sub-comment" value="${escapeAttr(sub.comment || "")}" placeholder="z.B. Teil 1 nach 35 Min., Formelsammlung..." oninput="updateStudentExamSubComment('${st.id}', this.value)" /></td>`;
+      html += `</tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    body.innerHTML = html;
   }
 
   function onActiveCustomDateChange() {
@@ -3658,6 +3862,10 @@
       base.w = 320;
       base.h = 250;
       base.data = { totalSec: 300, remSec: 300, running: false };
+    } else if (type === "stopwatch") {
+      base.w = 320;
+      base.h = 310;
+      base.data = { elapsedMs: 0, running: false, lastTick: 0, laps: [] };
     } else if (type === "task") {
       base.w = 430;
       base.h = 290;
@@ -3733,21 +3941,26 @@
   function startBoardTimerLoop() {
     if (boardTimerTickInterval) return;
     boardTimerTickInterval = setInterval(() => {
-      let anyRunning = false;
+      const now = Date.now();
       boardWidgets.forEach(w => {
         if (w.type === "timer" && w.data.running) {
-          anyRunning = true;
           if (w.data.remSec > 0) {
-            w.data.remSec--;
-            if (w.data.remSec === 0) {
+            w.data.remSec -= 0.1;
+            if (w.data.remSec <= 0) {
+              w.data.remSec = 0;
               w.data.running = false;
               showToast("⏱️ Timer auf dem Board abgelaufen!");
             }
             updateTimerWidgetDOM(w);
           }
+        } else if (w.type === "stopwatch" && w.data.running) {
+          const delta = now - (w.data.lastTick || now);
+          w.data.elapsedMs = (w.data.elapsedMs || 0) + delta;
+          w.data.lastTick = now;
+          updateStopwatchWidgetDOM(w);
         }
       });
-    }, 1000);
+    }, 100);
   }
 
   function stopBoardTimerLoop() {
@@ -3770,7 +3983,7 @@
     const btnEl = document.getElementById(`wt-btn-${w.id}`);
     if (!clockEl) return;
 
-    const s = Math.max(0, w.data.remSec);
+    const s = Math.max(0, Math.ceil(w.data.remSec));
     const mm = String(Math.floor(s / 60)).padStart(2, "0");
     const ss = String(s % 60).padStart(2, "0");
     clockEl.textContent = `${mm}:${ss}`;
@@ -3785,6 +3998,20 @@
     }
   }
 
+  function formatStopwatchMs(ms) {
+    const totalTenths = Math.floor(Math.max(0, ms) / 100);
+    const tenths = totalTenths % 10;
+    const totalSec = Math.floor(totalTenths / 10);
+    const ss = String(totalSec % 60).padStart(2, "0");
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    return `${mm}:${ss},${tenths}`;
+  }
+
+  function updateStopwatchWidgetDOM(w) {
+    const clockEl = document.getElementById(`wsw-clock-${w.id}`);
+    if (clockEl) clockEl.textContent = formatStopwatchMs(w.data.elapsedMs || 0);
+  }
+
   function renderBeamerBoard() {
     const canvas = document.getElementById("boardCanvas");
     const hint = document.getElementById("boardEmptyHint");
@@ -3794,6 +4021,7 @@
 
     const titles = {
       timer: "⏱️ Timer",
+      stopwatch: "⏱️ Stoppuhr",
       task: "📝 Arbeitsanweisung",
       groups: "👥 Gruppen & Zufall",
       traffic: "🚦 Lautstärke-Ampel",
@@ -3856,6 +4084,26 @@
         <div style="display:flex; gap:8px; margin-top:auto;">
           <button id="wt-btn-${w.id}" class="primary" style="flex:2; justify-content:center;" onclick="boardToggleTimer('${w.id}')">${w.data.running ? "⏸ Pause" : "▶️ Start"}</button>
           <button style="flex:1; justify-content:center;" onclick="boardResetTimer('${w.id}')">↺</button>
+        </div>
+      `;
+    } else if (w.type === "stopwatch") {
+      const laps = w.data.laps || [];
+      body.innerHTML = `
+        <div id="wsw-clock-${w.id}" class="w-timer-clock" style="font-size:2.6rem;">${formatStopwatchMs(w.data.elapsedMs || 0)}</div>
+        <div style="display:flex; gap:6px;">
+          <button class="primary" style="flex:1.4; justify-content:center;" onclick="boardStopwatchToggle('${w.id}')">${w.data.running ? "⏸ Pause" : "▶️ Start"}</button>
+          <button style="flex:1.3; justify-content:center; background:#eff6ff; color:var(--primary); border-color:#93c5fd;" onclick="boardStopwatchLap('${w.id}')">📌 Zeit merken</button>
+          <button style="padding:8px 10px;" onclick="boardStopwatchReset('${w.id}')" title="Uhr auf 0">↺</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; overflow-y:auto; flex:1;">
+          ${laps.length === 0
+            ? `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:8px;">Tippe auf „📌 Zeit merken“, um Durchgänge festzuhalten.</div>`
+            : laps.map((lap, idx) => `
+              <div class="lap-row">
+                <span>Durchgang ${lap.num}: <strong style="color:var(--primary); font-size:1rem;">${escapeHTML(lap.timeStr)}</strong></span>
+                <button style="padding:2px 7px; font-size:0.75rem;" onclick="boardStopwatchDeleteLap('${w.id}', ${idx})" title="Eintrag löschen">✕</button>
+              </div>
+            `).join("")}
         </div>
       `;
     } else if (w.type === "task") {
@@ -4112,6 +4360,38 @@
     w.data.running = false;
     w.data.remSec = w.data.totalSec;
     updateTimerWidgetDOM(w);
+  }
+  function boardStopwatchToggle(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.running = !w.data.running;
+    if (w.data.running) w.data.lastTick = Date.now();
+    populateWidgetBody(w);
+  }
+  function boardStopwatchLap(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    if (!Array.isArray(w.data.laps)) w.data.laps = [];
+    const nextNum = w.data.laps.length + 1;
+    w.data.laps.push({
+      num: nextNum,
+      ms: w.data.elapsedMs || 0,
+      timeStr: formatStopwatchMs(w.data.elapsedMs || 0)
+    });
+    populateWidgetBody(w);
+  }
+  function boardStopwatchReset(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.running = false;
+    w.data.elapsedMs = 0;
+    populateWidgetBody(w);
+  }
+  function boardStopwatchDeleteLap(id, idx) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w || !Array.isArray(w.data.laps)) return;
+    w.data.laps.splice(idx, 1);
+    populateWidgetBody(w);
   }
   function boardTaskFont(id, delta) {
     const w = boardWidgets.find(x => x.id === id);
@@ -5188,8 +5468,13 @@
       return;
     }
 
+    const qFilter = document.getElementById("somiQuarterFilter") ? document.getElementById("somiQuarterFilter").value : "ALL";
+
     let html = `<table class="matrix-table"><thead><tr>`;
     html += `<th class="sticky-col">Name (nach Nachname)</th>`;
+    if (showSomiRangeCol) {
+      html += `<th style="min-width:165px; background:#eff6ff; color:var(--primary);">SoMi-Bereich<span class="th-note-sub">${qFilter === "ALL" ? "Gesamt" : qFilter}</span></th>`;
+    }
     html += `<th style="min-width:66px;">Fehlt</th>`;
 
     if (sortedDates.length === 0) {
@@ -5214,6 +5499,10 @@
 
       html += `<tr class="clickable-row ${isSelected ? "selected-row" : ""}" onclick="renderStudentChart('${st.id}')">`;
       html += `<td class="sticky-col">${escapeHTML(st.name)}</td>`;
+      if (showSomiRangeCol) {
+        const rangeInfo = computeStudentSomiRange(st, qFilter);
+        html += `<td style="background:#f8faff; font-size:0.82rem; text-align:left; white-space:normal; min-width:165px;">${rangeInfo}</td>`;
+      }
       html += `<td style="font-weight:700; color:${absentCount > 0 ? "var(--absent)" : "var(--muted)"};">${absentCount}</td>`;
 
       if (sortedDates.length === 0) {
@@ -5241,6 +5530,59 @@
 
     html += `</tbody></table>`;
     wrap.innerHTML = html;
+  }
+
+  function toggleSomiRangeColumn() {
+    showSomiRangeCol = !showSomiRangeCol;
+    const btn = document.getElementById("toggleSomiRangeBtn");
+    const sel = document.getElementById("somiQuarterFilter");
+    btn.classList.toggle("active", showSomiRangeCol);
+    btn.textContent = showSomiRangeCol ? "📊 SoMi-Bereich: AN" : "📊 SoMi-Bereich: AUS";
+    sel.style.display = showSomiRangeCol ? "inline-block" : "none";
+    renderOverviewMatrix();
+  }
+
+  function matchesQuarterFilter(dateStr, qFilter) {
+    if (!qFilter || qFilter === "ALL") return true;
+    const month = parseInt((dateStr || "").split("-")[1], 10);
+    if (!month) return true;
+    if (qFilter === "Q1") return month >= 8 && month <= 10;
+    if (qFilter === "Q2") return month === 11 || month === 12 || month === 1;
+    if (qFilter === "Q3") return month >= 2 && month <= 4;
+    if (qFilter === "Q4") return month >= 5 && month <= 7;
+    return true;
+  }
+
+  function computeStudentSomiRange(student, qFilter) {
+    const scoreMap = { "++": 5, "+": 4, "o": 3, "-": 2, "--": 1 };
+    const graded = (student.records || [])
+      .filter(r => scoreMap[r.val] !== undefined && matchesQuarterFilter(r.date, qFilter));
+
+    if (graded.length === 0) {
+      return `<span style="color:var(--muted);">Keine Wertung</span>`;
+    }
+
+    const total = graded.length;
+    const avg = graded.reduce((sum, r) => sum + scoreMap[r.val], 0) / total;
+
+    let rangeLabel = "";
+    let gradeHint = "";
+    if (avg >= 4.55) { rangeLabel = "++ bis +"; gradeHint = "1 / 1-"; }
+    else if (avg >= 4.15) { rangeLabel = "+ bis ++"; gradeHint = "1- / 2+"; }
+    else if (avg >= 3.65) { rangeLabel = "+ bis o"; gradeHint = "2+ / 2"; }
+    else if (avg >= 3.25) { rangeLabel = "o bis +"; gradeHint = "2- / 3+"; }
+    else if (avg >= 2.75) { rangeLabel = "o"; gradeHint = "3"; }
+    else if (avg >= 2.25) { rangeLabel = "o bis -"; gradeHint = "3- / 4+"; }
+    else if (avg >= 1.65) { rangeLabel = "- bis o"; gradeHint = "4 / 4-"; }
+    else { rangeLabel = "-- bis -"; gradeHint = "5 / 5-"; }
+
+    const posCount = graded.filter(r => r.val === "++" || r.val === "+").length;
+    const posPct = Math.round((posCount / total) * 100);
+
+    return `
+      <div style="font-weight:800; color:var(--primary);">${rangeLabel} <span style="color:var(--text);">(ca. ${gradeHint})</span></div>
+      <div style="font-size:0.75rem; color:var(--muted);">${posPct}% +/++ (${total} Std.)</div>
+    `;
   }
 
   function closeChartPanel() {
@@ -5686,6 +6028,7 @@
     saveState();
     renderStudentHistory(student);
     renderCanvas();
+    renderExamSubmissionPanel();
     document.getElementById("gradeNoteInput").value = "";
     showToast(`${student.name}: ${val} gespeichert`);
   }
@@ -5720,6 +6063,7 @@
     saveState();
     renderStudentHistory(student);
     renderCanvas();
+    renderExamSubmissionPanel();
   }
 
   function initHourSelects() {
@@ -5792,14 +6136,40 @@
   }
 
   function downloadBackupJSON() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    // UTF-8 BOM (\uFEFF) verhindert, dass iPad/Windows-Editoren Umlaute als Latin-1/Windows-1252 fehlinterpretieren
+    const jsonContent = "\uFEFF" + JSON.stringify(state, null, 2);
+    const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `somi-backup-${getTodayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("Backup heruntergeladen");
+    showToast("Backup (UTF-8) heruntergeladen");
+  }
+
+  function repairMojibakeUTF8(text) {
+    // Repariert typische doppelte UTF-8/Latin-1-Fehlcodierungen wie Ã¤ -> ä, Ã¼ -> ü, Ã¶ -> ö, ÃŸ -> ß
+    if (!/[ÃÂ]/.test(text)) return text;
+    try {
+      const bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) {
+        bytes[i] = text.charCodeAt(i) & 0xff;
+      }
+      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return decoded;
+    } catch (_) {
+      return text
+        .replace(/Ã¤/g, "ä").replace(/Ã¶/g, "ö").replace(/Ã¼/g, "ü")
+        .replace(/Ã„/g, "Ä").replace(/Ã–/g, "Ö").replace(/Ãœ/g, "Ü")
+        .replace(/ÃŸ/g, "ß");
+    }
+  }
+
+  function parseImportedBackupString(rawText) {
+    const cleanBom = String(rawText || "").replace(/^\uFEFF/, "").trim();
+    const repaired = repairMojibakeUTF8(cleanBom);
+    return JSON.parse(repaired);
   }
 
   function copyBackupText() {
@@ -5819,7 +6189,7 @@
     const raw = document.getElementById("backupTextArea").value.trim();
     if (!raw) return;
     try {
-      const imported = JSON.parse(raw);
+      const imported = parseImportedBackupString(raw);
       if (!imported.courses) throw new Error("Ungültig");
       (imported.courses || []).forEach((c, idx) => ensureCourseStructure(c, idx));
       state = Object.assign(state, imported);
@@ -5840,7 +6210,7 @@
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const imported = JSON.parse(e.target.result);
+        const imported = parseImportedBackupString(e.target.result);
         if (!imported.courses) throw new Error("Ungültig");
         (imported.courses || []).forEach((c, idx) => ensureCourseStructure(c, idx));
         state = Object.assign(state, imported);
@@ -5854,7 +6224,7 @@
         showToast("Fehler beim Laden der Datei.");
       }
     };
-    reader.readAsText(file);
+    reader.readAsText(file, "UTF-8");
     event.target.value = "";
   }
 
