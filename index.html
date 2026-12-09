@@ -1066,6 +1066,27 @@
       font-weight: 600;
     }
 
+    .topic-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .topic-assign-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-top: 6px;
+    }
+
     /* ==========================================================================
        6. GESAMTÜBERSICHT, NOTEN & MODALS
        ========================================================================== */
@@ -1496,7 +1517,10 @@
       <button class="home-tab-btn" data-hometab="substitutions" onclick="switchHomeTab('substitutions')">⏱️ Vertretungsstunden</button>
       <button class="home-tab-btn" data-hometab="orga" onclick="switchHomeTab('orga')">📋 Orga &amp; Termine</button>
     </div>
-    <span style="color:var(--muted); font-weight:600; font-size:0.92rem;" id="todayLabel"></span>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span style="color:var(--muted); font-weight:600; font-size:0.92rem;" id="todayLabel"></span>
+      <button style="padding:6px 11px; font-size:0.83rem;" onclick="refreshCurrentDateWithoutReload()" title="Aktuelles Datum &amp; A/B-Woche aus der Systemuhr neu berechnen">↻ Datum aktualisieren</button>
+    </div>
   </div>
 
   <!-- TAB 1: STUNDENPLAN & KURSE -->
@@ -1853,24 +1877,37 @@
       </label>
       <label class="checkbox-row">
         <input type="checkbox" id="rememberCalledCheckbox" checked />
-        <span>Bereits Aufgerufene dieser Sitzung merken (<span id="calledCountLabel">0</span> gezogen)</span>
+        <span>Bereits gezogene Schüler ausschließen, bis ich zurücksetze (<span id="calledCountLabel">0</span> gezogen)</span>
       </label>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
         <button class="primary" style="flex:2; justify-content:center; padding:12px;" onclick="pickRandomStudent()">🎲 Zufälligen Schüler im Sitzplan markieren</button>
-        <button style="flex:1; justify-content:center;" onclick="resetCalledStudents()">🔄 Merkliste leeren</button>
+        <button style="flex:1; justify-content:center;" onclick="resetCalledStudents()">🔄 Zurücksetzen</button>
       </div>
     </div>
 
-    <!-- Tool B: Zufällige Namensliste -->
+    <!-- Tool B: Zufällige Namensliste + Themenzuordnung -->
     <div id="toolTab-list" class="tool-panel">
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
         <button class="primary" onclick="generateRandomNameList()">🔀 Neue Zufalls-Reihenfolge erstellen</button>
         <button onclick="copyRandomNameList()">📋 Liste kopieren</button>
       </div>
+
+      <div class="topic-assign-box" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong style="font-size:0.86rem; color:var(--primary);">🎯 Themen / Texte zufällig auf Namensliste verteilen</strong>
+          <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="listTopicsRepeatCheckbox" checked style="width:15px; height:15px; margin:0;" />
+            <span>Mehrfach vergeben falls weniger Themen</span>
+          </label>
+        </div>
+        <textarea id="listTopicsTextarea" rows="3" placeholder="Ein Thema oder Text pro Zeile (z.B. Referatsthema A, Textabschnitt 1)..." style="margin:0 0 8px 0; padding:7px 9px; font-size:0.85rem;"></textarea>
+        <button style="padding:6px 12px; font-size:0.84rem;" onclick="assignTopicsToRandomNameList()">🎲 Themen den Schülern zulosen</button>
+      </div>
+
       <div id="randomNameListContainer"></div>
     </div>
 
-    <!-- Tool C: Zufalls-Gruppengenerator -->
+    <!-- Tool C: Zufalls-Gruppengenerator + Themenzuordnung -->
     <div id="toolTab-groups" class="tool-panel">
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; align-items:end;">
         <div>
@@ -1892,6 +1929,19 @@
         <button class="primary" onclick="generateRandomGroups()">👥 Gruppen auslosen</button>
         <button id="applyGroupsToSeatsBtn" style="display:none;" onclick="applyGeneratedGroupsToSeats()">🪑 Auf Tischgruppen im Sitzplan verteilen</button>
       </div>
+
+      <div id="modalGroupTopicsBox" class="topic-assign-box" style="display:none; margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong style="font-size:0.86rem; color:var(--primary);">🎯 Themen / Texte den Gruppen zulosen</strong>
+          <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="groupTopicsRepeatCheckbox" checked style="width:15px; height:15px; margin:0;" />
+            <span>Mehrfach vergeben falls weniger Themen</span>
+          </label>
+        </div>
+        <textarea id="groupTopicsTextarea" rows="3" placeholder="Ein Thema oder Text pro Zeile..." style="margin:0 0 8px 0; padding:7px 9px; font-size:0.85rem;"></textarea>
+        <button style="padding:6px 12px; font-size:0.84rem;" onclick="assignTopicsToModalGroups()">🎲 Themen den Gruppen zulosen</button>
+      </div>
+
       <div id="generatedGroupsWrap" class="group-cards-grid"></div>
     </div>
 
@@ -2132,8 +2182,25 @@
       <button onclick="closeModal('backupModal')">✕</button>
     </div>
 
-    <label style="font-size:0.85rem; font-weight:700;">Montag einer bekannten A-Woche:</label>
-    <input type="date" id="anchorMondayInput" onchange="updateAnchorMonday()" />
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px;">
+      <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">A/B-Wochen-Rhythmus ab gewähltem Datum:</label>
+      <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:8px; align-items:center;">
+        <div>
+          <span style="font-size:0.78rem; color:var(--muted); font-weight:600;">Bezugsdatum (beliebiger Tag):</span>
+          <input type="date" id="anchorDateInput" style="margin-bottom:0;" onchange="updateAnchorWeekRule()" />
+        </div>
+        <div>
+          <span style="font-size:0.78rem; color:var(--muted); font-weight:600;">Woche an diesem Datum:</span>
+          <select id="anchorWeekTypeSelect" style="margin-bottom:0;" onchange="updateAnchorWeekRule()">
+            <option value="A">A-Woche</option>
+            <option value="B">B-Woche</option>
+          </select>
+        </div>
+      </div>
+      <div style="font-size:0.78rem; color:var(--muted); margin-top:6px;">
+        Ab diesem Datum wechselt die App jede Woche automatisch zwischen A und B weiter, bis du hier ein neues Datum festlegst.
+      </div>
+    </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
       <button class="primary" style="flex:1; justify-content:center;" onclick="downloadBackupJSON()">⬇️ Als .json-Datei speichern</button>
@@ -2166,6 +2233,7 @@
 
   let state = {
     anchorMonday: "2026-11-23",
+    anchorWeekType: "A",
     manualWeekOverride: null,
     gridSnap: true,
     courses: [],
@@ -2197,6 +2265,7 @@
   let calledStudentIds = new Set();
   let randomNameOrder = [];
   let lastGeneratedGroups = [];
+  let lastModalGroupTopics = [];
   let previousSeatSnapshot = null;
 
   // Beamer-Board schwebende Widgets
@@ -2283,6 +2352,7 @@
     if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
     if (typeof state.quickScratchpad !== "string") state.quickScratchpad = "";
     if (!Array.isArray(state.boardLayouts)) state.boardLayouts = [];
+    if (state.anchorWeekType !== "A" && state.anchorWeekType !== "B") state.anchorWeekType = "A";
   }
 
   function getContrastTextColor(hexColor) {
@@ -2392,13 +2462,25 @@
   /* ==========================================================================
      3. A/B-WOCHEN-LOGIK & DATUMSHILFEN
      ========================================================================== */
+  function getMondayOfDate(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    if (isNaN(d.getTime())) return new Date();
+    const day = d.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diffToMonday);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
   function getCurrentWeekType() {
     if (state.manualWeekOverride) return state.manualWeekOverride;
-    const anchor = new Date(state.anchorMonday + "T00:00:00");
-    const now = new Date();
-    const diffDays = Math.floor((now - anchor) / (1000 * 60 * 60 * 24));
+    const anchorMon = getMondayOfDate(state.anchorMonday || "2026-11-23");
+    const todayMon = getMondayOfDate(getTodayISO());
+    const diffDays = Math.round((todayMon - anchorMon) / (1000 * 60 * 60 * 24));
     const diffWeeks = Math.floor(diffDays / 7);
-    return Math.abs(diffWeeks) % 2 === 0 ? "A" : "B";
+    const baseType = state.anchorWeekType === "B" ? "B" : "A";
+    const isEven = Math.abs(diffWeeks) % 2 === 0;
+    return isEven ? baseType : (baseType === "A" ? "B" : "A");
   }
 
   function toggleWeekManual() {
@@ -2416,6 +2498,12 @@
 
   function updateWeekBadge() {
     document.getElementById("weekToggleBtn").textContent = "Woche: " + getCurrentWeekType();
+  }
+
+  function refreshCurrentDateWithoutReload() {
+    updateWeekBadge();
+    renderHome();
+    showToast(`Datum aktualisiert: ${formatDateDE(getTodayISO())} · ${getCurrentWeekType()}-Woche`);
   }
 
   function formatDateDE(dateStr) {
@@ -2683,7 +2771,7 @@
     const count = parseInt(document.getElementById("subCountInput").value, 10) || 1;
     const className = document.getElementById("subClassInput").value.trim();
     const teacher = document.getElementById("subTeacherInput").value.trim();
-    const type = document.getElementById("subTypeInput").value; // "regular" | "own" | "cancelled"
+    const type = document.getElementById("subTypeInput").value;
     const note = document.getElementById("subNoteInput").value.trim();
 
     ensureGlobalArrays();
@@ -2909,7 +2997,6 @@
     const wrap = document.getElementById("combinedCalendarList");
     const items = [];
 
-    // 1. Manuelle Termine
     (state.calendarEvents || []).forEach(ev => {
       items.push({
         id: ev.id,
@@ -2922,7 +3009,6 @@
       });
     });
 
-    // 2. Alle Klassenarbeiten aus allen Kursen
     (state.courses || []).forEach(c => {
       (c.exams || []).forEach(ex => {
         if (!ex.date) return;
@@ -3025,6 +3111,7 @@
     calledStudentIds.clear();
     randomNameOrder = [];
     lastGeneratedGroups = [];
+    lastModalGroupTopics = [];
     previousSeatSnapshot = null;
 
     const course = getCourse();
@@ -3261,7 +3348,8 @@
     const prev = getLessonMeta(course, activeLesson.date);
     course.lessonMeta[activeLesson.date] = {
       note: document.getElementById("classbookNoteInput").value,
-      isExam: !!prev.isExam
+      isExam: !!prev.isExam,
+      submissions: prev.submissions || {}
     };
     saveState();
   }
@@ -3274,7 +3362,8 @@
     const nextIsExam = !prev.isExam;
     course.lessonMeta[activeLesson.date] = {
       note: prev.note || "",
-      isExam: nextIsExam
+      isExam: nextIsExam,
+      submissions: prev.submissions || {}
     };
 
     if (nextIsExam && !(course.exams || []).some(ex => ex.date === activeLesson.date)) {
@@ -3871,9 +3960,21 @@
       base.h = 290;
       base.data = { text: "1. Bearbeitet Aufgabe 2 auf S. 48 in Einzelarbeit.\n2. Vergleicht eure Ergebnisse leise mit dem Nachbarn.", fontSize: 22 };
     } else if (type === "groups") {
-      base.w = 420;
-      base.h = 320;
-      base.data = { mode: "bySize", num: 4, groups: [], pickedName: "" };
+      base.w = 440;
+      base.h = 380;
+      base.data = {
+        mode: "bySize",
+        num: 4,
+        groups: [],
+        groupTopics: [],
+        pickedName: "",
+        pickedTopic: "",
+        noRepeatSingle: true,
+        calledIds: [],
+        topicsOpen: false,
+        topicsText: "Thema 1\nThema 2\nThema 3",
+        topicsAllowRepeat: true
+      };
     } else if (type === "traffic") {
       base.w = 185;
       base.h = 330;
@@ -4118,19 +4219,50 @@
         <textarea class="w-task-textarea" style="font-size:${w.data.fontSize || 22}px;" oninput="boardTaskText('${w.id}', this.value)">${escapeHTML(w.data.text || "")}</textarea>
       `;
     } else if (w.type === "groups") {
+      const gTopics = w.data.groupTopics || [];
+      const noRepeat = w.data.noRepeatSingle !== false;
+      const calledList = Array.isArray(w.data.calledIds) ? w.data.calledIds : [];
+      const topicsOpen = !!w.data.topicsOpen;
+
       const groupsHtml = (w.data.groups || []).length > 0
-        ? `<div class="group-cards-grid" style="grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); margin-top:6px;">
+        ? `<div class="group-cards-grid" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top:4px;">
             ${w.data.groups.map((grp, i) => `
               <div class="group-result-card" style="padding:8px;">
-                <h4 style="font-size:0.85rem;">Gruppe ${i + 1}</h4>
+                <h4 style="font-size:0.85rem; display:flex; justify-content:space-between; align-items:center;">
+                  <span>Gruppe ${i + 1}</span>
+                  ${gTopics[i] ? `<button style="padding:1px 6px; font-size:0.72rem;" onclick="boardRerollSingleTopic('${w.id}', 'group', ${i})" title="Thema neu würfeln">🔄</button>` : ""}
+                </h4>
                 <ul style="font-size:0.85rem; padding-left:16px;">${grp.map(n => `<li>${escapeHTML(n)}</li>`).join("")}</ul>
+                ${gTopics[i] ? `<div class="topic-badge">🎯 ${escapeHTML(gTopics[i])}</div>` : ""}
               </div>
             `).join("")}
           </div>`
         : "";
 
       const pickedHtml = w.data.pickedName
-        ? `<div style="background:#fef08a; border:2px solid #ea580c; border-radius:10px; padding:10px; text-align:center; font-size:1.25rem; font-weight:800;">🎯 ${escapeHTML(w.data.pickedName)}</div>`
+        ? `<div style="background:#fef08a; border:2px solid #ea580c; border-radius:10px; padding:10px; text-align:center;">
+            <div style="font-size:1.25rem; font-weight:800;">🎯 ${escapeHTML(w.data.pickedName)}</div>
+            ${w.data.pickedTopic ? `
+              <div class="topic-badge" style="font-size:0.9rem; margin-top:6px;">
+                📌 ${escapeHTML(w.data.pickedTopic)}
+                <button style="padding:1px 6px; font-size:0.72rem; margin-left:4px;" onclick="boardRerollSingleTopic('${w.id}', 'single', 0)" title="Anderes Thema">🔄</button>
+              </div>
+            ` : ""}
+          </div>`
+        : "";
+
+      const topicsPanelHtml = topicsOpen
+        ? `<div class="topic-assign-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:4px;">
+              <span style="font-size:0.78rem; font-weight:700; color:var(--primary);">Themen / Texte (1 pro Zeile):</span>
+              <label style="display:flex; align-items:center; gap:4px; font-size:0.75rem; font-weight:600; cursor:pointer;">
+                <input type="checkbox" ${w.data.topicsAllowRepeat !== false ? "checked" : ""} style="width:14px; height:14px; margin:0;" onchange="boardGroupParam('${w.id}', 'topicsAllowRepeat', this.checked)" />
+                <span>Mehrfach erlaubt</span>
+              </label>
+            </div>
+            <textarea rows="3" placeholder="Thema A&#10;Thema B&#10;Thema C" style="margin:0 0 6px 0; padding:6px 8px; font-size:0.82rem; resize:none;" oninput="boardGroupParam('${w.id}', 'topicsText', this.value)">${escapeHTML(w.data.topicsText || "")}</textarea>
+            <button class="primary" style="width:100%; justify-content:center; padding:5px 8px; font-size:0.8rem;" onclick="boardAssignTopics('${w.id}')">🎲 Themen zufällig zuordnen</button>
+          </div>`
         : "";
 
       body.innerHTML = `
@@ -4139,10 +4271,19 @@
             <option value="bySize" ${w.data.mode === "bySize" ? "selected" : ""}>Pers./Gruppe</option>
             <option value="byCount" ${w.data.mode === "byCount" ? "selected" : ""}>Anz. Gruppen</option>
           </select>
-          <input type="number" min="2" max="15" value="${w.data.num || 4}" style="width:58px; margin:0; padding:6px; font-size:0.85rem;" onchange="boardGroupParam('${w.id}', 'num', this.value)" />
+          <input type="number" min="2" max="15" value="${w.data.num || 4}" style="width:54px; margin:0; padding:6px; font-size:0.85rem;" onchange="boardGroupParam('${w.id}', 'num', this.value)" />
           <button class="primary" style="padding:6px 10px; font-size:0.83rem;" onclick="boardRollGroups('${w.id}')">👥 Gruppen</button>
           <button style="padding:6px 10px; font-size:0.83rem;" onclick="boardRollSingle('${w.id}')">🎯 1 Person</button>
+          <button class="${topicsOpen ? "active" : ""}" style="padding:6px 9px; font-size:0.82rem;" onclick="boardToggleTopicsPanel('${w.id}')">📌 Themen</button>
         </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.78rem; color:var(--muted); background:#f8fafc; padding:5px 8px; border-radius:8px; border:1px solid var(--border);">
+          <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; color:var(--text);">
+            <input type="checkbox" ${noRepeat ? "checked" : ""} style="width:15px; height:15px; margin:0;" onchange="boardGroupParam('${w.id}', 'noRepeatSingle', this.checked)" />
+            <span>Gezogene nicht wiederholen (${calledList.length})</span>
+          </label>
+          <button style="padding:2px 8px; font-size:0.75rem;" onclick="boardResetSingleCalled('${w.id}')">🔄 Zurücksetzen</button>
+        </div>
+        ${topicsPanelHtml}
         ${pickedHtml}
         ${groupsHtml}
       `;
@@ -4338,6 +4479,23 @@
     }
   }
 
+  function distributeRandomTopics(topicsList, targetCount, allowRepeat) {
+    if (!topicsList.length || targetCount <= 0) return [];
+    const results = [];
+    let pool = shuffleArray(topicsList);
+    for (let i = 0; i < targetCount; i++) {
+      if (pool.length === 0) {
+        if (allowRepeat) pool = shuffleArray(topicsList);
+        else {
+          results.push("");
+          continue;
+        }
+      }
+      results.push(pool.shift());
+    }
+    return results;
+  }
+
   // Widget-Steuerfunktionen
   function boardSetTimer(id, mins) {
     const w = boardWidgets.find(x => x.id === id);
@@ -4433,6 +4591,48 @@
     if (!w) return;
     w.data[key] = key === "num" ? (parseInt(val, 10) || 4) : val;
   }
+  function boardToggleTopicsPanel(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.topicsOpen = !w.data.topicsOpen;
+    populateWidgetBody(w);
+  }
+  function boardAssignTopics(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    const topics = (w.data.topicsText || "").split("\n").map(s => s.trim()).filter(Boolean);
+    if (topics.length === 0) {
+      showToast("Bitte mindestens ein Thema oder einen Text eintragen.");
+      return;
+    }
+    const allowRepeat = w.data.topicsAllowRepeat !== false;
+    const grpCount = (w.data.groups || []).length;
+    if (grpCount > 0) {
+      w.data.groupTopics = distributeRandomTopics(topics, grpCount, allowRepeat);
+    }
+    if (w.data.pickedName) {
+      w.data.pickedTopic = topics[Math.floor(Math.random() * topics.length)];
+    }
+    if (grpCount === 0 && !w.data.pickedName) {
+      showToast("Bitte zuerst Gruppen oder eine Person auslosen.");
+      return;
+    }
+    populateWidgetBody(w);
+  }
+  function boardRerollSingleTopic(id, targetType, idx) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    const topics = (w.data.topicsText || "").split("\n").map(s => s.trim()).filter(Boolean);
+    if (topics.length === 0) return;
+    const chosen = topics[Math.floor(Math.random() * topics.length)];
+    if (targetType === "single") {
+      w.data.pickedTopic = chosen;
+    } else if (targetType === "group") {
+      if (!Array.isArray(w.data.groupTopics)) w.data.groupTopics = [];
+      w.data.groupTopics[idx] = chosen;
+    }
+    populateWidgetBody(w);
+  }
   function boardRollGroups(id) {
     const w = boardWidgets.find(x => x.id === id);
     const course = getCourse();
@@ -4466,7 +4666,9 @@
     });
 
     w.data.pickedName = "";
+    w.data.pickedTopic = "";
     w.data.groups = groups.filter(g => g.length > 0).map(g => g.map(s => s.name));
+    w.data.groupTopics = [];
     populateWidgetBody(w);
   }
   function boardRollSingle(id) {
@@ -4475,9 +4677,33 @@
     if (!w || !course) return;
     const present = course.students.filter(s => !isStudentAbsentInActiveLesson(s));
     if (present.length === 0) return;
-    const chosen = present[Math.floor(Math.random() * present.length)];
+
+    const noRepeat = w.data.noRepeatSingle !== false;
+    if (!Array.isArray(w.data.calledIds)) w.data.calledIds = [];
+
+    let pool = noRepeat ? present.filter(s => !w.data.calledIds.includes(s.id)) : present;
+    if (pool.length === 0) {
+      w.data.calledIds = [];
+      pool = present;
+      showToast("Alle waren schon dran – Liste wurde zurückgesetzt.");
+    }
+
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (noRepeat && !w.data.calledIds.includes(chosen.id)) {
+      w.data.calledIds.push(chosen.id);
+    }
     w.data.pickedName = chosen.name;
+    w.data.pickedTopic = "";
     populateWidgetBody(w);
+  }
+  function boardResetSingleCalled(id) {
+    const w = boardWidgets.find(x => x.id === id);
+    if (!w) return;
+    w.data.calledIds = [];
+    w.data.pickedName = "";
+    w.data.pickedTopic = "";
+    populateWidgetBody(w);
+    showToast("Gezogene Schüler zurückgesetzt");
   }
   function renderDieFaceHTML(val) {
     const pipPositions = {
@@ -4802,7 +5028,6 @@
 
   function createQrMatrix(str) {
     const bytes = new TextEncoder().encode(str);
-    // Kapazitäten Byte-Mode ECC-L: V1=17, V2=32, V3=53, V4=78, V5=106, V6=134
     const specs = [
       null,
       { ver: 1, size: 21, dataBytes: 19, ecBytes: 7, align: [] },
@@ -4810,7 +5035,7 @@
       { ver: 3, size: 29, dataBytes: 55, ecBytes: 15, align: [6, 22] },
       { ver: 4, size: 33, dataBytes: 80, ecBytes: 20, align: [6, 26] },
       { ver: 5, size: 37, dataBytes: 108, ecBytes: 26, align: [6, 30] },
-      { ver: 6, size: 41, dataBytes: 136, ecBytes: 18, align: [6, 34] } // 2 Blöcke je 68/18
+      { ver: 6, size: 41, dataBytes: 136, ecBytes: 18, align: [6, 34] }
     ];
     let spec = null;
     for (let v = 1; v <= 6; v++) {
@@ -4823,7 +5048,7 @@
     const pushBits = (val, len) => {
       for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
     };
-    pushBits(0b0100, 4); // Byte mode
+    pushBits(0b0100, 4);
     pushBits(bytes.length, 8);
     bytes.forEach(b => pushBits(b, 8));
     pushBits(0, Math.min(4, spec.dataBytes * 8 - bits.length));
@@ -4841,7 +5066,6 @@
       codewords.push(pads[pIdx++ % 2]);
     }
 
-    // GF(256) Reed-Solomon
     const gfExp = new Uint8Array(512);
     const gfLog = new Uint8Array(256);
     let x = 1;
@@ -4935,7 +5159,6 @@
       reserved[N - 1 - i][8] = true;
     }
 
-    // Datenbits im Zickzack einfüllen + Maske 0 ((r + c) % 2 === 0)
     const bitStream = [];
     finalBytes.forEach(b => {
       for (let i = 7; i >= 0; i--) bitStream.push((b >> i) & 1);
@@ -4959,7 +5182,6 @@
       upward = !upward;
     }
 
-    // Format-Bits für ECC-L (01) & Maske 0 (000) -> 111011111000100
     const fmt = [1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0];
     const coords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
     const coords2 = [[N-1,8],[N-2,8],[N-3,8],[N-4,8],[N-5,8],[N-6,8],[N-7,8],[8,N-8],[8,N-7],[8,N-6],[8,N-5],[8,N-4],[8,N-3],[8,N-2],[8,N-1]];
@@ -5063,7 +5285,7 @@
     highlightedStudentId = null;
     document.getElementById("calledCountLabel").textContent = "0";
     renderCanvas();
-    showToast("Merkliste zurückgesetzt");
+    showToast("Gezogene Schüler zurückgesetzt");
   }
 
   function generateRandomNameList() {
@@ -5074,7 +5296,40 @@
       showToast("Keine Schüler verfügbar.");
       return;
     }
-    randomNameOrder = shuffleArray(eligible).map(st => ({ id: st.id, name: st.name, checked: false }));
+    randomNameOrder = shuffleArray(eligible).map(st => ({ id: st.id, name: st.name, checked: false, topic: "" }));
+    renderRandomNameList();
+  }
+
+  function assignTopicsToRandomNameList() {
+    if (randomNameOrder.length === 0) {
+      generateRandomNameList();
+      if (randomNameOrder.length === 0) return;
+    }
+    const topics = document.getElementById("listTopicsTextarea").value
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (topics.length === 0) {
+      showToast("Bitte mindestens ein Thema oder einen Text eingeben.");
+      return;
+    }
+    const allowRepeat = document.getElementById("listTopicsRepeatCheckbox").checked;
+    const assigned = distributeRandomTopics(topics, randomNameOrder.length, allowRepeat);
+    randomNameOrder.forEach((item, idx) => {
+      item.topic = assigned[idx] || "";
+    });
+    renderRandomNameList();
+    showToast("Themen auf die Namensliste verteilt!");
+  }
+
+  function rerollSingleNameListTopic(idx) {
+    if (!randomNameOrder[idx]) return;
+    const topics = document.getElementById("listTopicsTextarea").value
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (topics.length === 0) return;
+    randomNameOrder[idx].topic = topics[Math.floor(Math.random() * topics.length)];
     renderRandomNameList();
   }
 
@@ -5085,9 +5340,15 @@
       return;
     }
     wrap.innerHTML = randomNameOrder.map((item, idx) => `
-      <div class="random-list-item ${item.checked ? "checked-off" : ""}" onclick="toggleRandomListItem(${idx})">
-        <span>${idx + 1}. ${escapeHTML(item.name)}</span>
-        <input type="checkbox" ${item.checked ? "checked" : ""} style="width:18px; height:18px; margin:0; pointer-events:none;" />
+      <div class="random-list-item ${item.checked ? "checked-off" : ""}" style="gap:10px;">
+        <div style="flex:1; cursor:pointer;" onclick="toggleRandomListItem(${idx})">
+          <div>${idx + 1}. ${escapeHTML(item.name)}</div>
+          ${item.topic ? `<div class="topic-badge" style="margin-top:4px;">📌 ${escapeHTML(item.topic)}</div>` : ""}
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          ${item.topic ? `<button style="padding:3px 7px; font-size:0.76rem;" onclick="rerollSingleNameListTopic(${idx})" title="Anderes Thema">🔄</button>` : ""}
+          <input type="checkbox" ${item.checked ? "checked" : ""} style="width:18px; height:18px; margin:0; cursor:pointer;" onchange="toggleRandomListItem(${idx})" />
+        </div>
       </div>
     `).join("");
   }
@@ -5103,7 +5364,9 @@
       showToast("Bitte zuerst eine Liste erstellen.");
       return;
     }
-    const text = randomNameOrder.map((item, idx) => `${idx + 1}. ${item.name}`).join("\n");
+    const text = randomNameOrder
+      .map((item, idx) => `${idx + 1}. ${item.name}${item.topic ? ` – ${item.topic}` : ""}`)
+      .join("\n");
     const ta = document.createElement("textarea");
     ta.value = text;
     document.body.appendChild(ta);
@@ -5277,22 +5540,59 @@
     }
 
     lastGeneratedGroups = bestGroups.filter(g => g.length > 0);
+    lastModalGroupTopics = [];
+    renderGeneratedGroups();
+  }
+
+  function assignTopicsToModalGroups() {
+    if (!lastGeneratedGroups || lastGeneratedGroups.length === 0) {
+      showToast("Bitte zuerst Gruppen auslosen.");
+      return;
+    }
+    const topics = document.getElementById("groupTopicsTextarea").value
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (topics.length === 0) {
+      showToast("Bitte mindestens ein Thema oder einen Text eingeben.");
+      return;
+    }
+    const allowRepeat = document.getElementById("groupTopicsRepeatCheckbox").checked;
+    lastModalGroupTopics = distributeRandomTopics(topics, lastGeneratedGroups.length, allowRepeat);
+    renderGeneratedGroups();
+    showToast("Themen den Gruppen zugelost!");
+  }
+
+  function rerollSingleModalGroupTopic(idx) {
+    const topics = document.getElementById("groupTopicsTextarea").value
+      .split("\n")
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (topics.length === 0) return;
+    lastModalGroupTopics[idx] = topics[Math.floor(Math.random() * topics.length)];
     renderGeneratedGroups();
   }
 
   function renderGeneratedGroups() {
     const wrap = document.getElementById("generatedGroupsWrap");
     const applyBtn = document.getElementById("applyGroupsToSeatsBtn");
+    const topicsBox = document.getElementById("modalGroupTopicsBox");
     if (!lastGeneratedGroups || lastGeneratedGroups.length === 0) {
       wrap.innerHTML = "";
       applyBtn.style.display = "none";
+      if (topicsBox) topicsBox.style.display = "none";
       return;
     }
     applyBtn.style.display = "inline-flex";
+    if (topicsBox) topicsBox.style.display = "block";
     wrap.innerHTML = lastGeneratedGroups.map((grp, idx) => `
       <div class="group-result-card">
-        <h4>Gruppe ${idx + 1} (${grp.length})</h4>
+        <h4 style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Gruppe ${idx + 1} (${grp.length})</span>
+          ${lastModalGroupTopics[idx] ? `<button style="padding:1px 6px; font-size:0.74rem;" onclick="rerollSingleModalGroupTopic(${idx})" title="Anderes Thema">🔄</button>` : ""}
+        </h4>
         <ul>${grp.map(st => `<li>${escapeHTML(st.name)}</li>`).join("")}</ul>
+        ${lastModalGroupTopics[idx] ? `<div class="topic-badge">🎯 ${escapeHTML(lastModalGroupTopics[idx])}</div>` : ""}
       </div>
     `).join("");
   }
@@ -6122,21 +6422,31 @@
   }
 
   function openBackupModal() {
-    document.getElementById("anchorMondayInput").value = state.anchorMonday;
+    document.getElementById("anchorDateInput").value = state.anchorMonday || getTodayISO();
+    document.getElementById("anchorWeekTypeSelect").value = state.anchorWeekType === "B" ? "B" : "A";
     document.getElementById("backupTextArea").value = JSON.stringify(state);
     openModal("backupModal");
   }
 
-  function updateAnchorMonday() {
-    state.anchorMonday = document.getElementById("anchorMondayInput").value;
+  function updateAnchorWeekRule() {
+    const chosenDate = document.getElementById("anchorDateInput").value;
+    const chosenWeek = document.getElementById("anchorWeekTypeSelect").value === "B" ? "B" : "A";
+    if (!chosenDate) return;
+    state.anchorMonday = chosenDate;
+    state.anchorWeekType = chosenWeek;
     state.manualWeekOverride = null;
     saveState();
     updateWeekBadge();
     renderHome();
+    if (currentCourseId) {
+      initActiveLessonForCourse(getCourse());
+      renderActiveLessonBar();
+      renderCanvas();
+    }
+    showToast(`A/B-Woche ab ${formatDateDE(chosenDate)} (${chosenWeek}-Woche) aktiv`);
   }
 
   function downloadBackupJSON() {
-    // UTF-8 BOM (\uFEFF) verhindert, dass iPad/Windows-Editoren Umlaute als Latin-1/Windows-1252 fehlinterpretieren
     const jsonContent = "\uFEFF" + JSON.stringify(state, null, 2);
     const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -6149,7 +6459,6 @@
   }
 
   function repairMojibakeUTF8(text) {
-    // Repariert typische doppelte UTF-8/Latin-1-Fehlcodierungen wie Ã¤ -> ä, Ã¼ -> ü, Ã¶ -> ö, ÃŸ -> ß
     if (!/[ÃÂ]/.test(text)) return text;
     try {
       const bytes = new Uint8Array(text.length);
